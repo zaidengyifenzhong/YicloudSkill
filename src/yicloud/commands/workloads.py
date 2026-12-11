@@ -180,6 +180,7 @@ def run_operation(
     extra_file=None,
     settings=(),
     replicas=None,
+    mine=False,
 ):
     """Preview or execute one operation, checking scope before a write."""
     project, zone = scope_for(ctx, project, zone, required=True)
@@ -196,7 +197,14 @@ def run_operation(
     validate_workload_extra(kind, extra)
     with client_for(ctx) as client:
         rid = resolve(
-            client, kind, resource, project, zone, by_name, lookup=assignments(lookup_settings)
+            client,
+            kind,
+            resource,
+            project,
+            zone,
+            by_name,
+            lookup=assignments(lookup_settings),
+            mine=mine,
         )
         params = workload_params(kind, verb, rid, project, zone, extra=extra, replicas=replicas)
         if dry_run:
@@ -213,6 +221,10 @@ def action_command(kind, verb):
     def command(ctx, **options):
         run_operation(ctx, kind, verb, **options)
 
+    if (kind, verb) == ("workspace", "status"):
+        command = click.option(
+            "--mine", is_flag=True, help="Filter --by-name by the current platform username."
+        )(command)
     return click.command(verb)(resource_options(extra_options(kind, verb, command)))
 
 

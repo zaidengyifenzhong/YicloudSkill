@@ -50,6 +50,10 @@ def write_state(state):
             os.unlink(tmp)
 
 
+def valid_platform_username(value):
+    return isinstance(value, str) and bool(value) and value == value.strip() and value.isprintable()
+
+
 @dataclass
 class Account:
     alias: str = "environment"
@@ -59,6 +63,7 @@ class Account:
     public_key: str = ""
     secret_key: str = ""
     service_account: bool = False
+    platform_username: str = ""
 
     def __post_init__(self):
         if any(
@@ -73,6 +78,8 @@ class Account:
             )
         ) or not isinstance(self.service_account, bool):
             raise ConfigurationError("Account fields have invalid types")
+        if self.platform_username != "" and not valid_platform_username(self.platform_username):
+            raise ConfigurationError("Account has an invalid platform username")
         try:
             # urlsplit removes some control characters; reject the original input
             # before that normalization can hide an invalid HTTP origin.
@@ -113,6 +120,8 @@ class Account:
         if selected is not None and selected not in state["accounts"]:
             raise ConfigurationError(f"Unknown account: {selected}")
         values = dict(state["accounts"].get(selected, {}))
+        saved_host = values.get("host") or cls.host
+        saved_region = values.get("region") or cls.region
         auth_keys = (
             "YICLOUD_AUTHN_TOKEN",
             "YICLOUD_PUBLIC_KEY",
@@ -144,7 +153,8 @@ class Account:
                     + ". Unset these variables to use the selected account, or omit "
                     "--account to use environment authentication and routing."
                 )
-        if any(k in os.environ for k in auth_keys):
+        env_auth = any(k in os.environ for k in auth_keys)
+        if env_auth:
             values.update(
                 token=os.getenv(auth_keys[0], ""),
                 public_key=os.getenv(auth_keys[1], ""),
@@ -160,6 +170,15 @@ class Account:
             region or os.getenv("YICLOUD_REGION_ID") or values.get("region") or cls.region
         )
         try:
-            return cls(alias="environment" if selected is None else selected, **values)
+            account = cls(alias="environment" if selected is None else selected, **values)
         except TypeError as e:
             raise ConfigurationError("Account contains unknown configuration fields") from e
+        # A profile username only identifies its saved credentials and route.
+        if (
+            env_auth
+            or not isinstance(saved_host, str)
+            or account.host != saved_host.rstrip("/")
+            or account.region != saved_region
+        ):
+            account.platform_username = ""
+        return account

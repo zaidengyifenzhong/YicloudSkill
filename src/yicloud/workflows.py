@@ -3,8 +3,16 @@ import math
 import time
 from datetime import datetime, timezone
 
-from .catalog import operation, request_schema
-from .errors import InputError, RemoteFailed, UnknownState, WaitTimeout, YicloudError
+from .catalog import operation, request_schema, validate
+from .config import valid_platform_username
+from .errors import (
+    ConfigurationError,
+    InputError,
+    RemoteFailed,
+    UnknownState,
+    WaitTimeout,
+    YicloudError,
+)
 
 WORKLOADS = {
     "workspace": {
@@ -145,9 +153,66 @@ def paginated(client, service, action, params, all_pages=False):
     return result
 
 
-def resolve(client, kind, value, project, zone, by_name=False, *, lookup=None):
+def personal_workspace_params(client, params):
+    """Add the Creator for the effective credentials or fail before listing workspaces."""
+    if "Creator" in params:
+        raise InputError("--mine and an explicit Creator filter are mutually exclusive")
+    if not params.get("Project") or not params.get("ZoneId"):
+        raise InputError("--mine requires a project and zone; use flags or a named context")
+    validate(operation("workspace", "ListWorkspaces"), params)
+    if params.get("RegionId") not in (None, "", client.account.region):
+        raise InputError("Use the global --region to select a region for --mine")
+    if client.account.platform_username:
+        return dict(params, Creator=client.account.platform_username)
+
+    hint = (
+        "Save a confirmed username with account set-username ALIAS USERNAME, "
+        "or replace --mine with --set 'Creator=\"USERNAME\"' for list or "
+        "--lookup-set 'Creator=\"USERNAME\"' for status --by-name."
+    )
+    try:
+        result = client.call(
+            "job",
+            "ListJobs",
+            {"Project": params["Project"], "ZoneId": params["ZoneId"], "Self": True, "Limit": 5},
+        )
+        rows = items(result.data)
+    except YicloudError as error:
+        raise ConfigurationError(
+            f"Platform username is unconfirmed; could not read personal Jobs: {error}",
+            request_id=error.request_id,
+            code=error.code,
+            http_status=error.http_status,
+            hints=(*error.hints, hint),
+        ) from error
+    if not rows:
+        raise ConfigurationError(
+            "Platform username is unconfirmed; the personal Job query returned no Jobs",
+            request_id=result.request_id,
+            hints=(hint,),
+        )
+    username = None
+    for row in rows:
+        creator = row.get("Creator") if isinstance(row, dict) else None
+        if (
+            not valid_platform_username(creator)
+            or (username is not None and creator != username)
+            or row.get("RealCreator") not in (None, "", creator)
+        ):
+            raise ConfigurationError(
+                "Platform username is unconfirmed; personal Jobs have missing or conflicting creators",
+                request_id=result.request_id,
+                hints=(hint,),
+            )
+        username = creator
+    return dict(params, Creator=username)
+
+
+def resolve(client, kind, value, project, zone, by_name=False, *, lookup=None, mine=False):
     w = WORKLOADS[kind]
     lookup = {} if lookup is None else dict(lookup)
+    if mine and (kind != "workspace" or not by_name):
+        raise InputError("--mine requires a workspace name lookup with --by-name")
     if lookup and not by_name:
         raise InputError("Name lookup filters require --by-name")
     if lookup.keys() & {"Project", "ZoneId", "Limit", "Offset"}:
@@ -161,6 +226,8 @@ def resolve(client, kind, value, project, zone, by_name=False, *, lookup=None):
     if "ZoneId" in fields:
         params["ZoneId"] = zone
     params.update(lookup)
+    if mine:
+        params = personal_workspace_params(client, params)
     rows = items(paginated(client, w["service"], w["list"], params, True).data)
     fields = LIST_FIELDS[kind]
     if any(not isinstance(row, dict) for row in rows):

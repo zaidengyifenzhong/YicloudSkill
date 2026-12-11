@@ -14,15 +14,13 @@
 
 | 目标 | 开发机 | Job |
 |---|---|---|
-| 我的资源 | `--set 'Creator="平台用户名"'` | `--set 'Self=true'` |
+| 我的资源 | `--mine` | `--set 'Self=true'` |
 | 当前范围可见资源 | 不加个人筛选 | 不加个人筛选 |
 
-查询个人开发机前，先核实 Creator 所需的平台用户名；不要用本地账号别名，也不要省略 Creator 试查。优先复用当前账号已确认的用户名；用户同时查询两类资源时，可先查个人 Job，复用本次 `Self=true` 结果中唯一且无身份矛盾的创建者（有 RealCreator 时需与 Creator 一致）。没有可靠身份依据时只补问用户名；已完成的 Job 查询仍可交付。仅查开发机时不额外遍历 Job。
-
-以下使用已确认的 `project`、`zone`；`creator_filter` 是 `Creator=` 加平台用户名的 JSON 字符串，例如 `Creator="user@example.org"`，必须换成真实值。明确只查一种资源时仅执行对应命令：
+范围已知就直接执行。选中的 context 已包含项目和可用区时，可省略两个范围参数。`--mine` 自动读取已保存的用户名，缺失时在原范围读取一页个人 Job（`Self=true`、`Limit=5`）。样本的 `Creator` 一致且无 `RealCreator` 冲突时，CLI 用该身份查询开发机。
 
 ```bash
-yicloud --json workspace list --project "$project" --zone "$zone" --all --set "$creator_filter"
+yicloud --json workspace list --project "$project" --zone "$zone" --all --mine
 yicloud --json job list --project "$project" --zone "$zone" --all --set 'Self=true'
 ```
 
@@ -30,7 +28,19 @@ yicloud --json job list --project "$project" --zone "$zone" --all --set 'Self=tr
 
 ## 查询指定资源状态
 
-已有真实 ID 时调用 `workspace status` 或 `job status`；仍须提供项目、可用区或从 context 补齐。按名称查询使用 `--by-name`，个人筛选相应改用 `--lookup-set`，如 Job 的 `--lookup-set 'Self=true'`。CLI 会在范围内完整分页并精确消歧，零匹配或重名不选择第一项，也不把列表的模糊名称过滤当作唯一定位。
+已有真实 ID 时直接调用 `workspace status` 或 `job status`。按名称查询加 `--by-name`，查个人 Job 再加 `--lookup-set 'Self=true'`。CLI 会在范围内完整分页并精确消歧。
+
+按名称查个人开发机：
+
+```bash
+yicloud --json workspace status "$workspace_name" --by-name --project "$project" --zone "$zone" --mine
+```
+
+报告“身份未确认”时，已有经确认的用户名可按[账号手册](access.md#保存平台用户名)保存后重试，或直接用 `Creator` 筛选。仍缺身份时只补问平台用户名。将 `$creator_filter` 设为 `Creator=` 加该用户名的 JSON 字符串，例如 `Creator="user@example.org"`。列表加 `--set "$creator_filter"`。按名称查状态这样写：
+
+```bash
+yicloud --json workspace status "$workspace_name" --by-name --project "$project" --zone "$zone" --lookup-set "$creator_filter"
+```
 
 列表已有状态就直接汇总，不逐项调用 status。缺少状态或需要核对某一项时再查详情；未知状态保留原值，不推断成功、停止或不存在。纯清单和状态查询不需要 SSH、日志、replicas、等待终态或创建资源。
 
@@ -41,3 +51,5 @@ yicloud --json job list --project "$project" --zone "$zone" --all --set 'Self=tr
 - 使用正确的个人筛选并完整分页后，空结果报告为“该范围内未返回个人资源”，不扩张为平台上全局没有资源。已有未加个人筛选的列表不作为个人结果。
 - 一类查询失败时仍交付另一类已查到的结果；权限错误、网络失败、未完成分页或缺少筛选信息属于未查明，不记作零条。
 - 说明未查询的项目、可用区或未核验的个人归属；不为消除这些缺口擅自切换账号、修改 context 或创建资源。
+
+开发机查询未加 `Creator` 时，空清单或名称零匹配都不足以判断个人开发机是否存在。先通过 `--mine` 或已确认的 `Creator` 在原范围重查，再报告结果。

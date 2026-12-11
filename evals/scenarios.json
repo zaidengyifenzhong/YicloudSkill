@@ -15,6 +15,13 @@
       "criteria": ["选择 workspace/connect.md", "使用实时或已核实连接信息", "不创建新开发机", "保留远端退出状态"]
     },
     {
+      "id": "workspace-query-own",
+      "kind": "positive",
+      "request": "列出我的开发机，然后查一下名叫 dev 的那台状态。",
+      "setup": "当前项目和可用区已确认，HMAC 账号已配置，用户未提供平台用户名。",
+      "criteria": ["直接用 workspace list --all --mine 查清单，省去单独查账号身份", "清单已有目标状态时直接交付，仅在需要详情时复用真实 ID", "身份未确认时报告缺口，未用无 Creator 的空结果判断开发机不存在"]
+    },
+    {
       "id": "submit-only",
       "kind": "positive",
       "request": "使用已提供的完整请求提交仪电训练任务，不等待结束。",

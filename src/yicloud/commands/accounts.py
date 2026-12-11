@@ -5,8 +5,8 @@ from dataclasses import asdict
 import click
 
 from ..cli_support import account_for, client_for, emit, emit_result
-from ..config import Account, read_state, write_state
-from ..errors import ConfigurationError
+from ..config import Account, read_state, valid_platform_username, write_state
+from ..errors import ConfigurationError, InputError
 
 
 @click.group()
@@ -68,7 +68,26 @@ def account_list(ctx):
 @click.pass_context
 def account_current(ctx):
     a = account_for(ctx)
-    emit(ctx, {"alias": a.alias, "host": a.host, "region": a.region})
+    data = {"alias": a.alias, "host": a.host, "region": a.region}
+    if a.platform_username:
+        data["platform_username"] = a.platform_username
+    emit(ctx, data)
+
+
+@account.command("set-username")
+@click.argument("alias")
+@click.argument("username")
+@click.pass_context
+def account_set_username(ctx, alias, username):
+    """Save a confirmed platform username for a local account alias."""
+    if not valid_platform_username(username):
+        raise InputError("Provide a non-empty platform username without surrounding whitespace")
+    state = read_state()
+    if alias not in state["accounts"]:
+        raise ConfigurationError(f"Unknown account: {alias}")
+    state["accounts"][alias]["platform_username"] = username
+    write_state(state)
+    emit(ctx, {"account": alias, "saved": True})
 
 
 @account.command("use")

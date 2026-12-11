@@ -9,10 +9,11 @@ description: 使用 yicloud CLI 查询和管理仪电智算云资源，执行 SS
 
 ## 核心操作
 
-只读取当前操作需要的手册；出现异常或进入另一项任务时再加载相关文件。
+信息齐全时直接执行首选命令。需要补参数或处理异常时，只读对应手册。
 
 | 操作 | 入口命令 | 手册 |
 |---|---|---|
+| 查询我的开发机 | `yicloud --json workspace list --mine --all`。单查名称用 `yicloud --json workspace status "$workspace_name" --by-name --mine`。沿用当前项目和可用区，有状态就直接交付 | [查询已有资源](references/query.md) |
 | 查询现有开发机和 Job 及其状态 | `yicloud workspace list` / `yicloud job list`；单项用 `status` | [查询已有资源](references/query.md) |
 | 创建开发机 | `yicloud workspace create` | [开发机创建](references/workspace/create.md) |
 | 创建 Job | `yicloud job create` | [训练执行](references/jobs/run.md) |

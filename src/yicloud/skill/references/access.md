@@ -39,6 +39,17 @@ yicloud account check
 
 `account check` 是只读认证检查，不能证明创建或管理权限。完整请求文件不自动填充项目、可用区；项目总列表不受当前项目过滤。
 
+### 保存平台用户名
+
+确认当前凭据对应的平台用户名后，可为已有本地账号保存一次，供 `workspace list --mine` 和 `workspace status --by-name --mine` 复用。
+
+```bash
+yicloud account set-username "$alias" "$platform_username"
+yicloud --account "$alias" account current
+```
+
+`account current` 在当前凭据和路由与该账号配置一致时返回 `platform_username`。使用环境认证或切换网关、地域时，个人开发机查询会重新确认身份。
+
 ## 异常与完成标准
 
 - `Public Key 不存在`：先核对网关环境，再检查凭据，不自动切换域名。

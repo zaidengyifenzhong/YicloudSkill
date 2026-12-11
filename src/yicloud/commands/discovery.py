@@ -5,7 +5,7 @@ import click
 from ..catalog import operation, request_schema
 from ..cli_support import assignments, client_for, emit_result, read_json, scope_for
 from ..errors import InputError, YicloudError
-from ..workflows import paginated, scoped_params
+from ..workflows import paginated, personal_workspace_params, scoped_params
 
 
 class _NodePages:
@@ -77,8 +77,8 @@ def query_command(service, action, name):
     fields = request_schema(operation(service, action))["properties"]
 
     @click.pass_context
-    def command(ctx, file=None, project=None, zone=None, settings=(), all_pages=False):
-        if file and (project is not None or zone is not None or settings):
+    def command(ctx, file=None, project=None, zone=None, settings=(), all_pages=False, mine=False):
+        if file and (project is not None or zone is not None or settings or mine):
             raise InputError("--file and field flags are mutually exclusive")
         params = read_json(file) if file else scoped_params(service, action, project, zone)
         extra = assignments(settings)
@@ -101,10 +101,16 @@ def query_command(service, action, name):
             )
             params.update(scoped_params(service, action, project, zone))
         with client_for(ctx) as client:
+            if mine:
+                params = personal_workspace_params(client, params)
             emit_result(
                 ctx, _query_result(client, service, action, params, all_pages), service, action
             )
 
+    if (service, action) == ("workspace", "ListWorkspaces"):
+        command = click.option(
+            "--mine", is_flag=True, help="Filter by the current platform username."
+        )(command)
     if "Limit" in fields and "Offset" in fields:
         command = click.option("--all", "all_pages", is_flag=True, help="Read all pages.")(command)
     if fields:
