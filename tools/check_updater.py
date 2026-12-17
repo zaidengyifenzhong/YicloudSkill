@@ -113,7 +113,7 @@ def verify(wheel, wheelhouse, manager):
             PIPX_BIN_DIR=str(root / "bin"),
             PIPX_LOG_DIR=str(root / "logs"),
             PIPX_MAN_DIR=str(root / "man"),
-            PIPX_DEFAULT_PYTHON=sys.executable,
+            PIPX_DEFAULT_PYTHON=os.environ.get("PIPX_DEFAULT_PYTHON") or sys.executable,
             PIP_NO_INDEX="1",
             PIP_FIND_LINKS=str(wheelhouse),
             PIP_DISABLE_PIP_VERSION_CHECK="1",

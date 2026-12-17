@@ -41,6 +41,17 @@ jobs:
       - name: Prepare installer managers
         if: matrix.python == '3.12'
         run: python -m pip install uv pipx
+      - name: Prepare Python for pipx maintenance tests
+        if: matrix.python == '3.12' && runner.os != 'Windows'
+        shell: bash
+        env:
+          UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/yicloud-pipx-python
+        run: |
+          # pipx checks the base interpreter's parent directories when reusing a venv.
+          umask 022
+          uv python install --no-bin 3.12
+          pipx_python=$(uv python find --managed-python 3.12)
+          printf 'PIPX_DEFAULT_PYTHON=%s\n' "$pipx_python" >> "$GITHUB_ENV"
       - name: Verify uv installer
         if: matrix.python == '3.12'
         run: python tools/check_installer.py dist --wheelhouse wheelhouse --manager uv
